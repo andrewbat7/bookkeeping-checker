@@ -1,0 +1,25 @@
+mistake,where,amount
+billed twice,INV-1058,3183.16
+billed twice,INV-1119,1315.98
+deposit without invoice,line 128,260.08
+deposit without invoice,line 135,1759.52
+deposit without invoice,line 69,1456.68
+does not add up,INV-1068,36.00
+does not add up,INV-1079,450.00
+overdue,INV-1001,4242.48
+overdue,INV-1014,2399.54
+overdue,INV-1046,5534.54
+overdue,INV-1061,2002.20
+overpaid,INV-1017,308.56
+overpaid,INV-1034,844.39
+paid twice,INV-1007,5541.61
+paid twice,INV-1048,2881.19
+short paid,INV-1016,146.12
+short paid,INV-1059,641.37
+short paid,INV-1077,424.97
+swapped digits,INV-1025,27.00
+swapped digits,INV-1032,0.09
+swapped digits,INV-1035,5400.00
+wrong tax,INV-1041,77.84
+wrong tax,INV-1055,99.08
+wrong tax,INV-1089,45.19
