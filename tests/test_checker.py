@@ -23,12 +23,19 @@ class TestChecker(unittest.TestCase):
             self.assertEqual(len(found), 24)
 
     def test_every_deposit_ends_up_somewhere(self):
-        invoices, bank, _ = build(7)
-        db = check([[*r[:2], str(r[2]), str(r[3]), *r[4:]] for r in invoices], [[r[0], str(r[1]), *r[2:]] for r in bank], "2026-09-30")
-        lost = db.execute("""SELECT description FROM bank WHERE amount > 0
-                             AND line_no NOT IN (SELECT line_no FROM matches)
-                             AND line_no NOT IN (SELECT line_no FROM problems WHERE line_no IS NOT NULL)""").fetchall()
-        self.assertEqual(lost, [])
+        for seed in range(1, 41):
+            for messy in (False, True):
+                invoices, bank, _ = build(seed, messy)
+                db = check([[*r[:2], str(r[2]), str(r[3]), *r[4:]] for r in invoices], [[r[0], str(r[1]), *r[2:]] for r in bank], "2026-09-30")
+                lost = db.execute("""SELECT line_no, description FROM bank b WHERE amount > 0
+                                     AND line_no NOT IN (SELECT line_no FROM matches)
+                                     AND line_no NOT IN (SELECT line_no FROM problems WHERE line_no IS NOT NULL)
+                                     AND NOT EXISTS (SELECT 1 FROM problems WHERE note LIKE '%on bank lines%' AND ' ' || replace(note, '.', ' ') LIKE '% ' || b.line_no || ' %')""").fetchall()
+                self.assertEqual(lost, [], f"set {seed}, messy {messy}")
+
+    def test_exact_payment_wins_over_a_second_deposit_with_the_wrong_number(self):
+        matches, problems = results([invoice("INV-1", 100000)], [(1, "2026-07-20", "DEPOSIT INV-1", 113000), (2, "2026-07-25", "DEPOSIT INV-1", 45000)])
+        self.assertEqual((matches, problems), ({("INV-1", 1)}, {("deposit without invoice", None, 2, 45000)}))
 
     def test_does_not_guess_when_two_invoices_fit(self):
         matches, problems = results([invoice("INV-1", 100000), invoice("INV-2", 100000, issued="2026-08-25", due="2026-09-24")],

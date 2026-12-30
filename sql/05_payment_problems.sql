@@ -84,7 +84,8 @@ HAVING COUNT(DISTINCT i.invoice_no) = 1;
 INSERT INTO problems
 SELECT CASE WHEN i.received < i.total THEN 'short paid' ELSE 'overpaid' END,
        i.invoice_no, MAX(n.line_no), abs(i.received - i.total),
-       printf('Billed %,d.%02d, received %,d.%02d.', i.total / 100, i.total % 100, i.received / 100, i.received % 100)
+       printf('Billed %,d.%02d, received %,d.%02d%s.', i.total / 100, i.total % 100, i.received / 100, i.received % 100,
+              CASE WHEN COUNT(*) > 1 THEN ' on bank lines ' || group_concat(n.line_no, ' and ') ELSE '' END)
 FROM per_invoice i
 JOIN named n USING (invoice_no)
 JOIN per_deposit d USING (line_no)

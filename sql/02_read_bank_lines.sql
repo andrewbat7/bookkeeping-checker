@@ -54,3 +54,10 @@ WHERE line_no IN (
     AND i.invoice_no NOT IN (SELECT invoice_no FROM named)
   GROUP BY n.line_no
   HAVING COUNT(DISTINCT i.invoice_no) = 1);
+
+-- If one deposit pays the invoice exactly, the invoice is settled. Another deposit that names only this
+-- invoice, with a different amount, has to mean something else.
+DELETE FROM named
+WHERE amount <> total
+  AND invoice_no IN (SELECT invoice_no FROM named WHERE amount = total)
+  AND line_no IN (SELECT line_no FROM named GROUP BY line_no HAVING COUNT(*) = 1);
