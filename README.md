@@ -1,10 +1,12 @@
 # Bookkeeping checker
 
-Matches bank deposits to invoices and lists everything that does not add up. The rules are plain SQL, run on SQLite from Python. There is nothing to install.
+[![tests](https://github.com/andrewbat7/bookkeeping-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/andrewbat7/bookkeeping-checker/actions/workflows/tests.yml)
+
+I keep the books for two truck service companies. Anyone who does that work knows the slow part: which deposit paid which invoice, and what is left over? This tool does the matching and hands me a short list of what needs a person.
 
 ![Sample report](docs/report.png)
 
-## What it catches
+## What ends up on the list
 
 | Problem | Example |
 |---|---|
@@ -17,40 +19,53 @@ Matches bank deposits to invoices and lists everything that does not add up. The
 | Overdue | Unpaid after the due date, with the days late |
 | Deposit without invoice | Money in that no invoice explains |
 
-## How it matches
+## The first version scored 100%. That was the problem.
 
-1. **By invoice number.** This covers one deposit for several invoices and one invoice paid in parts.
-2. **By customer and amount** when the deposit names no invoice. This covers two invoices paid with one deposit.
-3. **If two answers fit, it does not guess.** The deposit goes on the list for a person.
+To test this I needed books where every mistake is known. `make_sample.py` invents them: a truck shop's invoices and bank lines, with 24 mistakes hidden in each set.
 
-Each rule is one short statement in [sql/](sql), with a comment that says what it does. Amounts are stored in cents, so nothing is lost to rounding.
+The first version found every mistake in 1,000 sets. That said more about the exam than about the tool, because the bank lines were far too tidy. Real ones look like `E-TRANSFER MARROWGAT` or `CHEQUE DEPOSIT 00412`. The bank cuts them off, customers shorten their own name, and people type the wrong invoice number.
 
-## Does it work?
+So the exam got harder, and the same rules fell apart. Then I had something to fix:
 
-`mark.py` makes sets of books with planted mistakes and marks the checker like an exam. Across 1,000 sets it found all 24,000 planted mistakes, with no false alarms.
+| On 1,000 sets of messy books | Mistakes found | False alarms per set |
+|---|---|---|
+| First version | 80% | 67 |
+| Now | 95% | 4 |
 
-The books are generated, so this shows that the rules do what they say. Real books will hold surprises. A deposit that fits no rule goes on the list instead of being dropped.
+These 1,000 sets were kept apart and not used while the rules were being fixed.
+
+Almost all of the missing 5% is one case: the bank cut off the invoice number, and the amount is wrong too. Nobody can say for certain which invoice was meant. The tool lists the deposit, names the closest open invoice, and leaves the decision to me.
+
+## Two rules it has to follow
+
+1. **It never guesses.** If two invoices fit one deposit, it goes on the list.
+2. **Nothing disappears.** Every deposit is either matched or on the list. There is a test for that.
+
+## How I built it
+
+I direct Claude Code, and it writes the code. My side is what the tool has to do, what counts as proof, and when it is good enough. That is why most of the work here went into the exam and not into the first version.
+
+The rules are seven short SQL files in [sql/](sql), run in order. Someone who knows bookkeeping but not Python can read them and disagree with one.
 
 ## Try it
 
+Python is all you need. There is nothing to install.
+
 ```
-python make_sample.py sample
+python make_sample.py sample --messy
 python check.py sample --as-of 2026-09-30
-python mark.py 1000
+python mark.py 200 --messy
 python -m unittest
 ```
 
-To check your own books, put two files in a folder:
+To check your own books, put `invoices.csv` and `bank.csv` in a folder with the same columns as the ones in [sample/](sample). Sales tax is 13% unless you pass `--tax-percent`.
 
-- `invoices.csv` with `invoice_no, customer, issued, due, subtotal, tax, total`
-- `bank.csv` with `line_no, posted, description, amount` (money in is positive, money out is negative)
+## What it does not do
 
-Dates are YYYY-MM-DD. The tax rate is 13% unless you pass `--tax-percent`.
-
-## Limits
-
-- The bank description has to show the invoice number or the customer name as written on the invoice.
+- It checks customer payments, not supplier bills.
 - One tax rate per run.
-- It checks customer payments only, not supplier bills.
+- Every name and amount here is invented. Real client books stay private.
 
-Every customer and amount in the sample is made up. Built by directing Claude Code.
+---
+
+Andrew Bat, Toronto. I build AI automation for finance and operations. [LinkedIn](https://www.linkedin.com/in/andrew-bat/)

@@ -95,7 +95,7 @@ def write_report(db, path, as_of):
         sections.append(f"<section><h2>{e(kind.capitalize())} <small>{count} found, {money(total)} in total</small></h2><p>{e(WHAT_TO_DO[kind])}</p>"
                         f"<table><tr><th>Where</th><th>Customer</th><th>Date</th><th class=n>Amount</th><th>Detail</th></tr>{rows}</table></section>")
     words = {"invoice number": "by invoice number", "customer and amount": "by customer and amount", "two invoices added together": "as pairs paid in one deposit",
-             "one deposit, several invoices": "as several invoices named in one deposit"}
+             "one deposit, several invoices": "as several invoices in one deposit", "amount only": "by amount alone"}
     how = ", ".join(f"{n} {e(words.get(h, h))}" for h, n in s["how"])
     Path(path).write_text(f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Bookkeeping check</title>
 <style>

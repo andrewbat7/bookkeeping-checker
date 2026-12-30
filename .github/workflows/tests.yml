@@ -10,3 +10,4 @@ jobs:
           python-version: "3.12"
       - run: python -m unittest -v
       - run: python mark.py 200
+      - run: python mark.py 200 --messy

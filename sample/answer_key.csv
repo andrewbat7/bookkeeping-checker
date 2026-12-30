@@ -2,8 +2,8 @@ mistake,where,amount
 billed twice,INV-1058,3183.16
 billed twice,INV-1119,1315.98
 deposit without invoice,line 128,260.08
-deposit without invoice,line 135,1759.52
-deposit without invoice,line 69,1456.68
+deposit without invoice,line 133,1759.52
+deposit without invoice,line 72,1456.68
 does not add up,INV-1068,36.00
 does not add up,INV-1079,450.00
 overdue,INV-1001,4242.48

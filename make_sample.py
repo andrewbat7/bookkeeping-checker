@@ -16,7 +16,8 @@ START, AS_OF = date(2026, 7, 2), date(2026, 9, 30)
 TAX_PERCENT = 13
 CUSTOMERS = ["Marrowgate Freight", "Fernhollow Movers", "Thistledown Transport", "Bramblewick Logistics", "Copperline Distribution",
              "Saltmarsh Foods", "Quarrybank Paving", "Oxbow Aggregates", "Kestrelway Couriers", "Pinefold Haulage"]
-MONEY_OUT = ["PREAUTH SHOP RENT", "SUPPLIER PAYMENT TIRES", "SUPPLIER PAYMENT PARTS", "PAYROLL", "HYDRO", "MONTHLY ACCOUNT FEE"]
+MONEY_OUT = {"PREAUTH SHOP RENT": (420000, 420000), "SUPPLIER PAYMENT TIRES": (30000, 450000), "SUPPLIER PAYMENT PARTS": (8000, 300000),
+             "PAYROLL": (280000, 620000), "HYDRO": (25000, 90000), "MONTHLY ACCOUNT FEE": (1500, 4500)}
 
 # How many invoices behave in each way. The first group is normal business, the second group is mistakes.
 NORMAL = {"names the invoice": 60, "customer only": 22, "two in one deposit": 8, "paid in parts": 6, "not due yet": 8}
@@ -128,7 +129,7 @@ def build(seed=1, messy=False):
             key.append([how, no, total])
 
     strays = [[day(START, AS_OF), f"E-TRANSFER {rng.choice(CUSTOMERS)}".upper() + (" INV-0987" if k == 0 else ""), rng.randint(10000, 300000)] for k in range(STRAY_DEPOSITS)]
-    out = [[day(START, AS_OF), rng.choice(MONEY_OUT), -rng.randint(1500, 450000)] for _ in range(40)]
+    out = [[day(START, AS_OF), text, -rng.randint(*MONEY_OUT[text])] for text in rng.choices(list(MONEY_OUT), k=40)]
     bank = []
     for line_no, (posted, text, amount) in enumerate(sorted(deposits + strays + out, key=lambda r: r[0]), 1):
         bank.append([line_no, posted, text, amount])
