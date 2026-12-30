@@ -8,10 +8,19 @@ FROM open_invoices, settings
 WHERE due < as_of
   AND invoice_no NOT IN (SELECT invoice_no FROM problems WHERE kind = 'billed twice');
 
--- Deposits that no invoice explains, or that more than one invoice could explain.
+-- Deposits that no invoice explains, or that more than one could explain. If an open invoice of the same
+-- customer is within 30%, it is named as a hint. The checker does not decide that they belong together.
+CREATE TEMP TABLE hints AS
+  SELECT d.line_no, printf('. Closest open invoice: %s, %,d.%02d.', i.invoice_no, i.total / 100, i.total % 100) AS hint,
+         ROW_NUMBER() OVER (PARTITION BY d.line_no ORDER BY abs(i.total - d.amount)) AS nth
+  FROM open_deposits d
+  JOIN open_invoices i ON i.customer = d.customer AND abs(i.total - d.amount) * 10 <= i.total * 3;
+
 INSERT INTO problems
-SELECT 'deposit without invoice', NULL, line_no, amount, description
-FROM open_deposits;
+SELECT 'deposit without invoice', NULL, d.line_no, d.amount, b.description || COALESCE(h.hint, '')
+FROM open_deposits d
+JOIN bank b USING (line_no)
+LEFT JOIN hints h ON h.line_no = d.line_no AND h.nth = 1;
 
 -- Safety net: a deposit that names an invoice but was not handled above still goes on the list.
 INSERT INTO problems

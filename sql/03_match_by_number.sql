@@ -1,14 +1,6 @@
 -- Match deposits that name an invoice number.
 
--- First, list every deposit that names an invoice number in its description.
-CREATE TABLE named AS
-  SELECT i.invoice_no, i.total, b.line_no, b.posted, b.amount
-  FROM bank b
-  JOIN invoices i
-    ON instr(' ' || upper(b.description) || ' ', ' ' || upper(i.invoice_no) || ' ') > 0
-  WHERE b.amount > 0;
-
--- Then add that list up both ways: per invoice, and per deposit.
+-- Add the named invoices up both ways: per invoice, and per deposit.
 CREATE TABLE per_invoice AS
   SELECT invoice_no, total, COUNT(*) AS deposits, SUM(amount) AS received
   FROM named GROUP BY invoice_no;

@@ -60,6 +60,46 @@ class TestChecker(unittest.TestCase):
         matches, _ = results([invoice("INV-1", 100000), invoice("INV-10", 100000)], [(1, "2026-07-20", "DEPOSIT INV-10", 113000)])
         self.assertEqual(matches, {("INV-10", 1)})
 
+    def test_invoice_numbers_are_read_however_they_are_typed(self):
+        for text in ("DEPOSIT INV-1032", "DEPOSIT INV1032", "DEPOSIT INV 1032", "DEPOSIT #1032", "DEPOSIT INVOICE 1032", "E-TRANSFER RE 1032"):
+            matches, problems = results([invoice("INV-1032", 100000)], [(1, "2026-07-20", text, 113000)])
+            self.assertEqual((matches, problems), ({("INV-1032", 1)}, set()), text)
+
+    def test_name_cut_off_by_the_bank(self):
+        for text in ("MOBILE DEPOSIT FERNHOLLO", "EFT CREDIT FERNHOLLOW", "WIRE IN FERNHOLLOW MOV"):
+            matches, _ = results([invoice("INV-1", 100000), invoice("INV-2", 200000, "Saltmarsh Foods")], [(1, "2026-07-20", text, 113000)])
+            self.assertEqual(matches, {("INV-1", 1)}, text)
+
+    def test_wrong_invoice_number_but_right_name_and_amount(self):
+        matches, problems = results([invoice("INV-1023", 250000, "Saltmarsh Foods", issued="2026-09-10", due="2026-10-10"), invoice("INV-1032", 100000)],
+                                    [(1, "2026-07-20", "E-TRANSFER FERNHOLLOW MOVERS INV-1023", 113000)])
+        self.assertEqual((matches, problems), ({("INV-1032", 1)}, set()))
+
+    def test_cheque_without_a_name(self):
+        one, two = invoice("INV-1", 100000), invoice("INV-2", 100000, "Saltmarsh Foods")
+        cheque = [(1, "2026-07-20", "CHEQUE DEPOSIT 00412", 113000)]
+        self.assertEqual(results([one], cheque)[0], {("INV-1", 1)})
+        self.assertEqual(results([one, two], cheque)[0], set())                   # fits two customers, so it is not matched
+
+    def test_paid_twice_the_second_time_by_cheque(self):
+        matches, problems = results([invoice("INV-1", 100000)], [(1, "2026-07-20", "DEPOSIT INV-1", 113000), (2, "2026-07-30", "CHEQUE DEPOSIT 00412", 113000)])
+        self.assertEqual((matches, problems), ({("INV-1", 1)}, {("paid twice", "INV-1", 2, 113000)}))
+
+    def test_wrong_amount_without_a_number_is_a_hint_not_a_guess(self):
+        db = check([invoice("INV-1", 100000)], [(1, "2026-07-20", "E-TRANSFER FERNHOLLOW MO", 100000)], "2026-07-31")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM matches").fetchone()[0], 0)
+        kind, note = db.execute("SELECT kind, note FROM problems").fetchone()
+        self.assertEqual(kind, "deposit without invoice")
+        self.assertIn("Closest open invoice: INV-1", note)
+
+    def test_messy_books(self):
+        found = missed = false_alarms = 0
+        for seed in range(1, 21):
+            f, m, a = mark(seed, messy=True)
+            found, missed, false_alarms = found + len(f), missed + len(m), false_alarms + len(a)
+        self.assertGreater(found / (found + missed), 0.92)
+        self.assertLess(false_alarms / 20, 5)
+
     def test_money_is_exact(self):
         self.assertEqual([cents(x) for x in ("1,254.30", "$0.07", "(12.00)", "-3.5", " 19 ")], [125430, 7, -1200, -350, 1900])
 
