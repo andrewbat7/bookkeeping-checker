@@ -1,7 +1,8 @@
 """make_sample.py: writes three months of invented books for a truck repair shop, with known mistakes planted in them.
 
-Usage: python make_sample.py [folder] [seed]
+Usage: python make_sample.py [folder] [seed] [--messy]
 
+With --messy the bank descriptions look the way they do in real life: cut off, shortened and mistyped.
 It writes invoices.csv, bank.csv and answer_key.csv. The answer key lists every planted mistake, so the
 checker can be marked like an exam. Every name and number is made up.
 """
@@ -37,9 +38,27 @@ def swap_digits(cents, rng):
     return int("".join(digits))
 
 
-def build(seed=1):
+def roughen(text, no, customer, rng):
+    """What banks and customers do to a description. The amount and the date stay right."""
+    number, first_word = no.split("-")[1], customer.split()[0].upper()
+    if rng.random() < 0.05:
+        return f"CHEQUE DEPOSIT {rng.randint(100, 999):05d}"                       # no name, no invoice number
+    if rng.random() < 0.05:
+        k = rng.randrange(1, 3)                                                   # two digits the wrong way round
+        text = text.replace(no, f"INV-{number[:k]}{number[k + 1]}{number[k]}{number[k + 2:]}")
+    if rng.random() < 0.25:
+        text = text.replace("INV-", rng.choice(["INV", "INV ", "#", ""]))
+    if rng.random() < 0.15:
+        text = text.replace(customer.upper(), first_word)
+    if rng.random() < 0.20:
+        text = text[:24].rstrip()                                                 # the bank cuts the line off
+    return text
+
+
+def build(seed=1, messy=False):
     """Returns (invoices, bank, answer_key) as lists of rows. Amounts are in cents."""
     rng = random.Random(seed)
+    mess = random.Random(seed + 500000)                                           # its own dice, so both versions have the same books
     day = lambda first, last: first + timedelta(days=rng.randint(0, (last - first).days))
     price = lambda: rng.randint(2, 40) * 7250 + rng.randint(4000, 350000)      # half hours of labour, plus parts
 
@@ -68,7 +87,8 @@ def build(seed=1):
 
     def pay(j, amount, text, after=None):
         posted = min((after or j["issued"]) + timedelta(days=rng.randint(2, 28)), AS_OF)
-        deposits.append([posted, text.format(customer=j["customer"], no=j["no"]).upper(), amount])
+        text = text.format(customer=j["customer"], no=j["no"]).upper()
+        deposits.append([posted, roughen(text, j["no"], j["customer"], mess) if messy else text, amount])
         return posted
 
     def with_number(j, amount, after=None):
@@ -121,10 +141,10 @@ def money(cents):
     return f"{'-' if cents < 0 else ''}{abs(cents) // 100}.{abs(cents) % 100:02d}"
 
 
-def write(folder, seed=1):
+def write(folder, seed=1, messy=False):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    invoices, bank, key = build(seed)
+    invoices, bank, key = build(seed, messy)
     for name, header, rows, first_money in (
         ("invoices.csv", ["invoice_no", "customer", "issued", "due", "subtotal", "tax", "total"], invoices, 4),
         ("bank.csv", ["line_no", "posted", "description", "amount"], bank, 3),
@@ -138,6 +158,7 @@ def write(folder, seed=1):
 
 
 if __name__ == "__main__":
-    folder = sys.argv[1] if len(sys.argv) > 1 else "sample"
-    seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    print("Wrote {} invoices, {} bank lines and {} planted mistakes to {}/".format(*write(folder, seed), folder))
+    args = [a for a in sys.argv[1:] if a != "--messy"]
+    folder = args[0] if args else "sample"
+    seed = int(args[1]) if len(args) > 1 else 1
+    print("Wrote {} invoices, {} bank lines and {} planted mistakes to {}/".format(*write(folder, seed, "--messy" in sys.argv), folder))
